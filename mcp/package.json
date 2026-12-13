@@ -1,0 +1,9 @@
+{
+  "name": "veduka-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "bin": { "veduka-mcp": "server.mjs" },
+  "scripts": { "start": "node server.mjs", "http": "node server.mjs --http" },
+  "dependencies": { "@modelcontextprotocol/sdk": "^1.12.0", "zod": "^3.23.8" }
+}
