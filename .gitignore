@@ -3,3 +3,9 @@ dist/
 node_modules/
 *.db*
 credentials.txt
+
+.env
+.env.*
+.dev.vars*
+*.pem
+*.key
