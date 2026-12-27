@@ -26,6 +26,7 @@ const worker = [
     "})()",
   read("worker/bootstrap.js"),
   read("worker/api.js"),
+  read("worker/ai.js"),
   read("worker/http.js"),
 ].join("\n;\n");
 fs.mkdirSync("dist/server", { recursive: true });

@@ -8,7 +8,9 @@ const types = {
 };
 export default {
   async fetch(req, env) {
-    const url = new URL(req.url),
+    const url = new URL(req.url);
+    if (url.pathname === "/ai") return aiPlanner(req, env);
+    const unusedUrl = url,
       headers = new Headers({
         "Cache-Control": "no-store",
         "X-Content-Type-Options": "nosniff",

@@ -8,6 +8,9 @@ db.exec(readFileSync("drizzle/0000_booking.sql", "utf8"));
 db.exec(readFileSync("drizzle/0001_vendor_leads.sql","utf8"));
 db.exec(readFileSync("drizzle/0002_priest.sql","utf8"));
 const env = {
+  OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY || "",
+  OPENROUTER_MODEL: process.env.OPENROUTER_MODEL || "openai/gpt-4o-mini",
+  APP_URL: "http://127.0.0.1:8787",
   SEED_VERIFIERS: JSON.stringify(
     Object.fromEntries(
       [
