@@ -7,7 +7,9 @@ const db = new DatabaseSync(":memory:");
 db.exec(readFileSync("drizzle/0000_booking.sql", "utf8"));
 db.exec(readFileSync("drizzle/0001_vendor_leads.sql","utf8"));
 db.exec(readFileSync("drizzle/0002_priest.sql","utf8"));
+db.exec(readFileSync("drizzle/0003_throttle.sql","utf8"));
 const env = {
+  DEMO_DATA: "1",
   SEED_VERIFIERS: JSON.stringify(
     Object.fromEntries(
       [

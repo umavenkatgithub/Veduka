@@ -8,7 +8,12 @@ const json = JSON.stringify,
   token = (n = 20) => hex(crypto.getRandomValues(new Uint8Array(n))),
   hash = async (v) =>
     hex(await crypto.subtle.digest("SHA-256", encoder.encode(v))),
-  failures = new Map();
+  limits = { register: [5, 3600], request: [10, 3600], wait: [5, 3600], visit: [60, 3600], login: [30, 900] };
+async function throttle(db, key, [max, seconds]) {
+  const t = Date.now();
+  const row = await db.prepare("insert into throttle values(?,1,?) on conflict(k) do update set n=case when reset<=? then 1 else n+1 end, reset=case when reset<=? then excluded.reset else reset end returning n").bind(await hash(key), t + seconds * 1000, t, t).first();
+  if (row.n > max) check(false, "Too many attempts. Try again later.");
+}
 async function pass(password, u) {
   const key = await crypto.subtle.importKey(
     "raw",
@@ -73,7 +78,7 @@ async function initialise(db, env) {
     );
     account("city" + city, "city", city);
     add("insert into assignments values(?,?)", "city" + city, city);
-    if (status === "Not live") continue;
+    if (status === "Not live" || env.DEMO_DATA !== "1") continue;
     for (let n of i
       ? [0, 5, 6, 8, 10]
       : Array.from({ length: 12 }, (_, i) => i)) {
@@ -107,7 +112,7 @@ async function initialise(db, env) {
 }
 
 // One atomic upgrade for both new and existing pilots.
-async function expandServices(db) {
+async function expandServices(db, env) {
   const packages = [
     ["Decoration","Marigold Studio",18000,"Floral entrance, stage backdrop and teardown"],
     ["Live singers","Evening Voices",12000,"Two singers for 90 minutes · Sound hired separately"],
@@ -134,7 +139,7 @@ async function expandServices(db) {
     s.events=[...new Set([...s.events,"Kitty party","Bhajana","Sangeet","Anniversary","Get-together","Cultural program","Naming ceremony"])];
     for(const {id,business,rate,details} of additions){
       s.rules.push({tax:5,size:300,small:[rate,rate*1.2],large:[rate,rate*1.3]});
-      if(c.status!=="Pilot" || !seed.cities.some(row=>row[1]===c.name)) continue;
+      if(env.DEMO_DATA!=="1" || c.status!=="Pilot" || !seed.cities.some(row=>row[1]===c.name)) continue;
       const a=areas[id%areas.length], u=(c.id===1?"":"c"+c.id+"-")+"partner11";
       const data={name:business,area:a.name,lat:a.lat,lon:a.lon,details,rate,limit:1,radius:50,km:20,fee:500,minimum:1,deposit:0,advance:0,cutoff:2,extraName:"",extraRate:0};
       statements.push(db.prepare("insert into listings(city,kind,u,data,phone,gst,photo,verified,consent,resource) values(?,?,?,?,'0000000000','','','2026-12-13','2026-12-13',?)").bind(c.id,id,u,json(data),u+"#"+id));
@@ -147,7 +152,7 @@ async function expandServices(db) {
   }
 }
 
-async function priestSetup(db){
+async function priestSetup(db, env){
   const [types,regions,revision]=await db.batch(["select * from categories order by id","select * from cities","select rev from revision where id=1"].map(sql=>db.prepare(sql)));
   const existing=types.results.find(c=>c.name==="Priests");
   const k=existing?.id??types.results.length;
@@ -158,7 +163,7 @@ async function priestSetup(db){
     settings.rules[k]??={tax:0,size:300,small:[3000,6000],large:[5000,9000]};
     settings.events=[...new Set([...settings.events,"Puja","Satyanarayana Vratam","Homam"])];
     batch.push(db.prepare("update cities set settings=? where id=?").bind(json(settings),c.id));
-    if(existing||c.status!=="Pilot"||!seed.cities.some(row=>row[1]===c.name))continue;
+    if(env.DEMO_DATA!=="1"||existing||c.status!=="Pilot"||!seed.cities.some(row=>row[1]===c.name))continue;
     const u=(c.id===1?"":"c"+c.id+"-")+"partner11",a=parse(c.areas)[0];
     for(const [ceremony,rate,duration] of [["Wedding",7500,180],["Housewarming",3500,90],["Puja",2100,60]]){
       const d={name:"Sample priest · "+ceremony,ceremony,spoken:"Telugu, Sanskrit",experience:12,contactVia:"Call or WhatsApp",duration,area:a.name,lat:a.lat,lon:a.lon,details:"Ritual guidance and chanting. Family supplies puja materials.",rate,limit:1,radius:50,km:10,fee:0,minimum:1,deposit:0,advance:0,cutoff:2,extraName:"Puja materials",extraRate:850};

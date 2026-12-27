@@ -32,6 +32,7 @@ async function admin(op, data = {}) {
   }
 }
 const out = (v) => ({ content: [{ type: "text", text: typeof v === "string" ? v : JSON.stringify(v, null, 2).slice(0, 60000) }] });
+const mask = (v) => JSON.stringify(v, (k, x) => /phone|^contact$|mobile|email|gst|photo/i.test(k) ? "[hidden]" : typeof x === "string" ? x.replace(/(?<![\d-])(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}(?!\d)/g, "[hidden]").replace(/[^\s@"]+@[^\s@"]+\.\w+/g, "[hidden]") : x, 2).slice(0, 60000);
 const fail = (e) => ({ isError: true, content: [{ type: "text", text: String(e.message || e) }] });
 const wrap = (fn) => async (a) => { try { return out(await fn(a)); } catch (e) { return fail(e); } };
 
@@ -64,10 +65,10 @@ function build() {
     }));
 
   s.tool("veduka_admin_dashboard", "ADMIN (read-only): listings awaiting approval, requests and counts for a city. Needs admin login configured on the server.",
-    { city: z.number().int().optional(), page: z.number().int().min(0).optional() }, wrap(({ city, page }) => admin("dashboard", { ...(city ? { city } : {}), ...(page ? { page } : {}) })));
+    { city: z.number().int().optional(), page: z.number().int().min(0).optional() }, wrap(async ({ city, page }) => mask(await admin("dashboard", { ...(city ? { city } : {}), ...(page ? { page } : {}) }))));
 
   s.tool("veduka_admin_vendor_leads", "ADMIN (read-only): vendor and priest leads with stage and notes. Root admin only.",
-    {}, wrap(() => admin("vendorLeads")));
+    {}, wrap(async () => mask(await admin("vendorLeads"))));
 
   if (WRITES) {
     s.tool("veduka_admin_review_lead", "ADMIN (write): set a vendor lead's stage and note. Does not approve listings or create accounts.",
@@ -85,8 +86,11 @@ if (process.argv.includes("--http")) {
   createServer(async (req, res) => {
     if (req.url !== "/mcp") return res.writeHead(404).end();
     if (req.headers.authorization !== "Bearer " + token) return res.writeHead(401).end();
-    const chunks = []; for await (const c of req) chunks.push(c);
-    const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : undefined;
+    const chunks = []; let size = 0, body;
+    try {
+      for await (const c of req) { if ((size += c.length) > 1e6) return res.writeHead(413).end(); chunks.push(c); }
+      body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : undefined;
+    } catch { return res.writeHead(400).end(); }
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
     res.on("close", () => transport.close());
     await build().connect(transport);

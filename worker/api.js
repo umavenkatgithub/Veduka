@@ -39,8 +39,8 @@ async function handle(x, sid, res, env) {
     p.length ? db.prepare(s).bind(...p) : db.prepare(s);
   const first = await prepare("select rev from revision where id=1").first();
   if (!first) await initialise(db, env);
-  if (!await prepare("select rev from revision where id=2").first()) await expandServices(db);
-  if(!await prepare("select rev from revision where id=3").first())await priestSetup(db);
+  if (!await prepare("select rev from revision where id=2").first()) await expandServices(db, env);
+  if(!await prepare("select rev from revision where id=3").first())await priestSetup(db, env);
   for (let attempt = 0; attempt < 3; attempt++) {
     let pending = [];
     const [version, regions, types, offers, slotsUsed] = await db.batch([
@@ -601,7 +601,7 @@ async function handle(x, sid, res, env) {
         };
       if (op === "visit") {
         getCity(x.city);
-        run("insert into visits values(?,?)", x.city, source(x.source));
+        await db.batch([prepare("insert into visits values(?,?)", x.city, source(x.source))]);
         return true;
       }
       if (op === "wait") {
@@ -825,12 +825,9 @@ async function handle(x, sid, res, env) {
       }
       if (op === "login") {
         check(str(x.u, 32) && str(x.password, 200), "Sign-in failed");
-        let r = await one("select * from users where u=? and active", x.u),
-          n = (failures.get(x.u) || []).filter((t) => Date.now() - t < 60000);
-        check(n.length < 6, "Try again in one minute");
+        let r = await one("select * from users where u=? and active", x.u);
         let digest = await pass(x.password, x.u);
         if (!r || !same(r.p, digest)) {
-          if (r) failures.set(x.u, [...n, Date.now()]);
           check(false, "Sign-in failed");
         }
         let s = token();
@@ -1099,6 +1096,13 @@ select source,coalesce(n,0) visits,coalesce(requests,0) requests,coalesce(confir
             "Access denied",
           );
           return await create(x.user, x.role, cid);
+        }
+        if (op === "reset") {
+          check(x.user !== u && await one("select 1 from users where u=? and role!='closed' and ((city=? and role='provider') or ?)", x.user, cid, +root), "Access denied");
+          let password = token();
+          run("update users set p=? where u=?", await pass(password, x.user), x.user);
+          run("delete from sessions where u=?", x.user);
+          return { u: x.user, password };
         }
         if (op === "toggle") {
           check(

@@ -172,7 +172,7 @@ async function act(op, d = {}) {
   );
   if (r.password)
     modal(
-      `<h3>Account created</h3><p>Save this password securely. It appears once.</p><code>${esc(r.u)} ${esc(r.password)}</code>`,
+      `<h3>New password</h3><p>Save this password securely. It appears once.</p><code>${esc(r.u)} ${esc(r.password)}</code>`,
     );
   else toast("Saved");
 }
@@ -241,7 +241,7 @@ ${d.reports.map((r) => line(esc(r.source), [r.visits, r.requests, r.confirmed].j
 ${d.root ? `<details><summary>Add a service across cities</summary><form class="row" onsubmit="event.preventDefault();act('category',formData(this))">${input("name", "Category name", "", "text", "required maxlength=40") + select("unit", "Pricing unit", units, units[0])}<button>Add category</button></form></details>` : ""}
 ${d.removals.map((r) => line("Removal requested · " + esc(r.u) + " · " + esc(r.requested), button("Erase provider details", `if(confirm('Remove profile and access permanently?'))act('closeProvider',{user:'${r.u}'})`))).join("")}
 <details><summary>Access & onboarding</summary><form class="row" onsubmit="event.preventDefault();act('create',formData(this))">${input("user", "Username", "", "text", 'required pattern="[a-z0-9_-]{3,32}"') + select("role", "Role", d.root ? ["provider", "city"] : ["provider"], "provider")}<button>Create account</button></form>
-${d.users.map((v) => line(esc(v.u) + " · " + v.role, button(v.active ? "Disable" : "Enable", `act('toggle',{user:'${v.u}'})`) + (v.role === "city" ? button(v.assigned ? "Unassign city" : "Assign city", `act('assign',{user:'${v.u}',revoke:${!!v.assigned}})`) : ""))).join("")}</details>
+${d.users.map((v) => line(esc(v.u) + " · " + v.role, button("Reset password", `if(confirm('Reset this password?'))act('reset',{user:'${v.u}'})`) + button(v.active ? "Disable" : "Enable", `act('toggle',{user:'${v.u}'})`) + (v.role === "city" ? button(v.assigned ? "Unassign city" : "Assign city", `act('assign',{user:'${v.u}',revoke:${!!v.assigned}})`) : ""))).join("")}</details>
 <details><summary>City launch waitlist (${d.waits.length})</summary><p>Use only for this city's launch notification.</p>${d.waits.map((r) => line(esc(r.name) + " · " + esc(r.consent), esc(r.contact))).join("")}</details>
 <details><summary>Booking history · IST</summary>${d.history.map((r) => `<p>#${r.id} ${esc(r.at)} · ${esc(r.actor)} · ${esc(r.status)}</p>`).join("")}</details></div>`;
 }

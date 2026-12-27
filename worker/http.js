@@ -13,6 +13,9 @@ export default {
         "Cache-Control": "no-store",
         "X-Content-Type-Options": "nosniff",
         "Referrer-Policy": "no-referrer",
+        "X-Frame-Options": "DENY",
+        "Strict-Transport-Security": "max-age=31536000",
+        "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
       });
     if (req.method === "GET" || req.method === "HEAD") {
       const file = ["/", "/staff", "/register"].includes(url.pathname)
@@ -41,6 +44,11 @@ export default {
       const x = parse(input),
         sid =
           req.headers.get("cookie")?.match(/(?:^|; )em=([\w-]+)/)?.[1] || "";
+      if (env.DISABLE_LIMITS !== "1" && Object.hasOwn(limits, x.op)) {
+        const ip = req.headers.get("cf-connecting-ip") || "unknown";
+        await throttle(env.DB, x.op + ":" + ip, limits[x.op]);
+        if (x.op === "login") await throttle(env.DB, "user:" + ip + ":" + x.u, [6, 60]);
+      }
       let result = await handle(
         x,
         sid,
